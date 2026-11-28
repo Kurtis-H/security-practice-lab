@@ -15,8 +15,7 @@ updates:
     groups:
       actions:
         patterns: ["*"]
-  # Watches the Juice Shop image in the workflow's service container.
-  - package-ecosystem: docker
-    directory: /.github/workflows
-    schedule:
-      interval: weekly
+  # No docker entry: Dependabot's docker updates only read Dockerfiles and
+  # Kubernetes YAML, not service-container images in workflows, so an entry
+  # for .github/workflows failed every run ("No Dockerfiles nor Kubernetes
+  # YAML found"). The Juice Shop image is updated by hand; see the README.

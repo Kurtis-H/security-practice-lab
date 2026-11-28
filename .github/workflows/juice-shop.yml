@@ -16,6 +16,8 @@ jobs:
     services:
       # Intentionally vulnerable, and reachable only inside this job.
       juice-shop:
+        # Updated by hand (Dependabot can't watch workflow service images).
+        # Check https://github.com/juice-shop/juice-shop/releases when you next touch this.
         image: bkimminich/juice-shop:v20.4.0
         ports: ["3000:3000"]
     steps:
