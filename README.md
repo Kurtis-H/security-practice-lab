@@ -55,6 +55,10 @@ JUICE_SHOP_FRESH=1 python -m pytest juice-shop -v
 
 Only ever point these tests at your own local Juice Shop.
 
+### Keeping Juice Shop up to date
+
+Dependabot keeps the Python packages and the Actions pins current, but not the Juice Shop version. Dependabot's Docker updates only read Dockerfiles and Kubernetes YAML, not the service-container images in workflows. An entry for `.github/workflows` failed on every run with "No Dockerfiles nor Kubernetes YAML found", so it was removed. The pinned version (`v20.4.0`) is updated by hand. The tests then show whether any challenge changed.
+
 ## 2. Fuzzing with Atheris
 
 [`fuzzing/`](fuzzing/) fuzzes a small parser for seat lists like `R1-1, R2-3..R2-5` (the kind of input the booking app takes). [Atheris](https://github.com/google/atheris) is Google's coverage-guided Python fuzzer, built on libFuzzer.
