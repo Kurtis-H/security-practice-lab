@@ -1,2 +1,5 @@
 pytest
 requests
+ruff
+mypy
+pip-audit

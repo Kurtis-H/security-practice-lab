@@ -35,9 +35,7 @@ def TestOneInput(data: bytes) -> None:
         return
     assert len(labels) <= MAX_SEATS, f"{len(labels)} seats from {text!r}"
     for label in labels:
-        assert target.parse_seats(label) == [label], (
-            f"{label!r} doesn't parse back to itself"
-        )
+        assert target.parse_seats(label) == [label], f"{label!r} doesn't parse back to itself"
 
 
 if __name__ == "__main__":

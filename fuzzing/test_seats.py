@@ -3,11 +3,10 @@ The fuzzer found what these miss, and its finds are kept in regressions/."""
 
 from pathlib import Path
 
-import pytest
-
 import buggy_seats_v1
 import buggy_seats_v2
 import check_finding
+import pytest
 import seats
 
 HERE = Path(__file__).parent
@@ -59,14 +58,10 @@ def test_the_real_parser_caps_the_number_of_seats():
         seats.parse_seats(",".join(f"R1-{n}" for n in range(1, 102)))
 
 
-@pytest.mark.parametrize(
-    "path", sorted((HERE / "regressions").glob("*")), ids=lambda p: p.name
-)
+@pytest.mark.parametrize("path", sorted((HERE / "regressions").glob("*")), ids=lambda p: p.name)
 def test_inputs_the_fuzzer_found_are_handled(path):
     """Every input that broke an earlier version must be handled by seats."""
-    text = path.read_bytes()[:256].decode(
-        "utf-8", errors="replace"
-    )  # as the harness reads it
+    text = path.read_bytes()[:256].decode("utf-8", errors="replace")  # as the harness reads it
     try:
         labels = seats.parse_seats(text)
     except seats.SeatParseError:

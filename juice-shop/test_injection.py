@@ -1,4 +1,5 @@
 """A03:2021 Injection: SQL injection in login and product search."""
+
 import re
 
 from conftest import jwt_claims
@@ -10,14 +11,19 @@ def test_login_as_admin_without_a_password(shop, solves):
     with solves("Login Admin"):
         response = shop.login("' OR 1=1--", "anything")
     assert response.status_code == 200
-    assert jwt_claims(response.json()["authentication"]["token"])["data"]["email"] == "admin@juice-sh.op"
+    assert (
+        jwt_claims(response.json()["authentication"]["token"])["data"]["email"]
+        == "admin@juice-sh.op"
+    )
 
 
 def test_login_as_a_chosen_user(shop, solves):
     # A quote closes the email string and -- comments out the password check.
     with solves("Login Jim"):
         response = shop.login("jim@juice-sh.op'--", "anything")
-    assert jwt_claims(response.json()["authentication"]["token"])["data"]["email"] == "jim@juice-sh.op"
+    assert (
+        jwt_claims(response.json()["authentication"]["token"])["data"]["email"] == "jim@juice-sh.op"
+    )
 
 
 def test_dump_the_database_schema(shop, solves):

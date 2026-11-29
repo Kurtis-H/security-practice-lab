@@ -28,6 +28,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
+from types import GeneratorType
 from typing import Any
 
 EXIT_OK, EXIT_FAILED, EXIT_INTERRUPTED, EXIT_USAGE, EXIT_NO_TESTS = 0, 1, 2, 4, 5
@@ -78,7 +79,7 @@ def skip(reason: str = ""):
 def skip_if(condition: bool, reason: str = ""):
     def mark(f: Callable) -> Callable:
         if condition:
-            f._skip = reason or "skipped"
+            f.__dict__["_skip"] = reason or "skipped"
         return f
 
     return mark
@@ -88,7 +89,7 @@ def xfail(reason: str = ""):
     """Expected to fail. If it passes, that's reported as a failure (strict)."""
 
     def mark(f: Callable) -> Callable:
-        f._xfail = reason or "expected failure"
+        f.__dict__["_xfail"] = reason or "expected failure"
         return f
 
     return mark
@@ -147,6 +148,8 @@ def find_files(paths: list[Path]) -> list[Path]:
 def load_module(path: Path):
     name = "minitest_" + "_".join(path.with_suffix("").parts[-3:])
     spec = importlib.util.spec_from_file_location(name, path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"can't load {path} as a module")
     module = importlib.util.module_from_spec(spec)
     sys.modules[name] = module  # pickle, dataclasses and typing look modules up here
     sys.path.insert(0, str(path.parent))
@@ -163,10 +166,8 @@ def expand(func: Callable) -> list[tuple[str, dict[str, Any]]]:
     for keys, rows in getattr(func, "_params", []):
         combos = [
             (
-                f"{cid}-{'-'.join(map(_id_part, row))}"
-                if cid
-                else "-".join(map(_id_part, row)),
-                {**params, **dict(zip(keys, row))},
+                f"{cid}-{'-'.join(map(_id_part, row))}" if cid else "-".join(map(_id_part, row)),
+                {**params, **dict(zip(keys, row, strict=True))},
             )
             for cid, params in combos
             for row in rows
@@ -217,7 +218,7 @@ class Fixtures:
         self.session_cache = session_cache
         self.session_teardowns = session_teardowns
         self.cache: dict[str, Any] = {}
-        self.teardowns: list[Iterator] = []
+        self.teardowns: list[GeneratorType[Any, Any, Any]] = []
 
     def get(self, name: str, chain: tuple[str, ...] = ()) -> Any:
         if name in chain:
@@ -229,20 +230,15 @@ class Fixtures:
         if name in cache:
             return cache[name]
         kwargs = {
-            arg: self.get(arg, chain + (name,))
-            for arg in inspect.signature(fx.func).parameters
+            arg: self.get(arg, chain + (name,)) for arg in inspect.signature(fx.func).parameters
         }
-        if fx.scope == "session" and any(
-            _FIXTURES[a].scope == "function" for a in kwargs
-        ):
+        if fx.scope == "session" and any(_FIXTURES[a].scope == "function" for a in kwargs):
             raise FixtureError(f"session fixture {name!r} can't use a function fixture")
         value = fx.func(**kwargs)
         if inspect.isgenerator(value):
             generator = value
             value = next(generator)
-            (
-                self.session_teardowns if fx.scope == "session" else self.teardowns
-            ).append(generator)
+            (self.session_teardowns if fx.scope == "session" else self.teardowns).append(generator)
         cache[name] = value
         return value
 
@@ -250,7 +246,7 @@ class Fixtures:
         return _finish(self.teardowns)
 
 
-def _finish(generators: list[Iterator]) -> str:
+def _finish(generators: list[GeneratorType[Any, Any, Any]]) -> str:
     """Run teardowns, newest first. Returns any error text."""
     errors = []
     while generators:
@@ -299,9 +295,7 @@ def run_case(case: Case, session_cache: dict, session_teardowns: list) -> Result
     outcome, message, details = "passed", "", ""
     try:
         wanted = [p for p in inspect.signature(func).parameters if p != "self"]
-        kwargs = {
-            p: case.params[p] if p in case.params else fixtures.get(p) for p in wanted
-        }
+        kwargs = {p: case.params[p] if p in case.params else fixtures.get(p) for p in wanted}
         target = getattr(case.owner(), func.__name__) if case.owner else func
     except Exception as error:  # noqa: BLE001 - a runner must catch everything a test raises
         outcome, message = "error", f"setup failed: {error}"
@@ -388,12 +382,8 @@ def main(argv: list[str] | None = None, out=None) -> int:
     # A list default skips type=, so it must already be Paths.
     parser.add_argument("paths", nargs="*", default=[Path(".")], type=Path)
     parser.add_argument("--junit", type=Path, help="write JUnit XML here")
-    parser.add_argument(
-        "-k", dest="keyword", help="only run tests whose id contains this"
-    )
-    parser.add_argument(
-        "-x", "--exitfirst", action="store_true", help="stop at first failure"
-    )
+    parser.add_argument("-k", dest="keyword", help="only run tests whose id contains this")
+    parser.add_argument("-x", "--exitfirst", action="store_true", help="stop at first failure")
     try:
         args = parser.parse_args(argv)
     except SystemExit as exit_:
@@ -430,7 +420,7 @@ def main(argv: list[str] | None = None, out=None) -> int:
         return EXIT_NO_TESTS
 
     session_cache: dict[str, Any] = {}
-    session_teardowns: list[Iterator] = []
+    session_teardowns: list[GeneratorType[Any, Any, Any]] = []
     results: list[Result] = []
     interrupted = False
     try:
@@ -445,9 +435,7 @@ def main(argv: list[str] | None = None, out=None) -> int:
         interrupted = True
     session_error = _finish(session_teardowns)
     if session_error:
-        results.append(
-            Result("<session teardown>", "error", 0, "teardown failed", session_error)
-        )
+        results.append(Result("<session teardown>", "error", 0, "teardown failed", session_error))
     seconds = time.perf_counter() - started
     print(file=out)
 
