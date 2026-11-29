@@ -8,9 +8,8 @@ import textwrap
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-import pytest
-
 import minitest
+import pytest
 
 HERE = Path(__file__).parent
 
@@ -207,9 +206,7 @@ def test_fixtures_in_conftest_are_shared(project):
         "conftest.py",
         "from minitest import fixture\n@fixture\ndef answer():\n    return 42\n",
     )
-    project.write(
-        "sub/test_a.py", "def test_uses_it(answer):\n    assert answer == 42\n"
-    )
+    project.write("sub/test_a.py", "def test_uses_it(answer):\n    assert answer == 42\n")
     assert project.run()[0] == minitest.EXIT_OK
 
 
@@ -366,9 +363,7 @@ def test_junit_counts_and_survives_hostile_text(project):
     message = next(c for c in suite.iter("failure") if "script" in c.get("message"))
     assert message.get("message") == "AssertionError: <script>&amp;</script>"
     control = next(c for c in suite.iter("failure") if "bell" in c.get("message"))
-    assert (
-        control.get("message") == "AssertionError: bell\\x07 escape\\x1b[31m nul\\x00"
-    )
+    assert control.get("message") == "AssertionError: bell\\x07 escape\\x1b[31m nul\\x00"
 
 
 # ---------------------------------------------------------------- vs pytest
@@ -404,9 +399,7 @@ def test_same_outcomes_as_pytest(project):
     )
     theirs = {}
     for case in ET.parse(project.path / "py.xml").getroot().iter("testcase"):
-        kind = next(
-            (child.tag for child in case if child.tag != "system-out"), "passed"
-        )
+        kind = next((child.tag for child in case if child.tag != "system-out"), "passed")
         theirs[f"{case.get('classname')}::{case.get('name')}"] = kind
     assert ours == theirs
 

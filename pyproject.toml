@@ -1,0 +1,11 @@
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+# Long lines are left to the formatter; the ones left over are strings and URLs.
+ignore = ["E501"]
+
+[tool.mypy]
+ignore_missing_imports = true
+explicit_package_bases = true
