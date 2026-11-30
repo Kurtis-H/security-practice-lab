@@ -1,0 +1,19 @@
+# Tokens of the seat-selection format, for libFuzzer (-dict=seats.dict).
+# Real inputs come from people and browsers, so the dictionary includes
+# characters that look like digits or separators but are not ASCII.
+row="R"
+dash="-"
+range=".."
+comma=","
+space=" "
+digit_1="1"
+digit_9="9"
+big="999"
+zero="0"
+super_1="\xc2\xb9"
+super_2="\xc2\xb2"
+super_3="\xc2\xb3"
+circled_1="\xe2\x91\xa0"
+arabic_3="\xd9\xa3"
+fullwidth_1="\xef\xbc\x91"
+en_dash="\xe2\x80\x93"
