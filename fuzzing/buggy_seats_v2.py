@@ -2,7 +2,8 @@
 
 It fixes version 1's range denial of service by capping the seat count,
 but still trusts str.isdigit(): "R2-³" passes the check, then int("³")
-raises a raw ValueError. The fuzzer finds this in under a minute.
+raises a raw ValueError. The fuzzer finds this in seconds to minutes alone, and in under a
+second with seats.dict.
 seats.py fixes both bugs.
 """
 

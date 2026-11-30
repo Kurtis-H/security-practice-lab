@@ -30,7 +30,7 @@ jobs:
         run: |
           mkdir -p work out
           cp corpus/* work/
-          FUZZ_TARGET=seats ./fuzz_seats.py work -fork="$(nproc)" \
+          FUZZ_TARGET=seats ./fuzz_seats.py work -dict=seats.dict -fork="$(nproc)" \
             -ignore_crashes=0 -ignore_ooms=0 -max_total_time=60 \
             -rss_limit_mb=1024 -artifact_prefix=out/
       - if: failure()
@@ -58,8 +58,9 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install --require-hashes -r requirements.txt
-      # Time to find varies a lot by luck: v2 took 14 s to 3 min on 2 local
-      # cores. 8 minutes on every core leaves a wide margin.
+      # Time to find varied by luck (v2: 14 s to over 5 min; once it missed
+      # CI's 8 minutes). The dictionary of the format's tokens and look-alike
+      # digits makes it sub-second; 8 minutes stays as a wide margin.
       - name: Fuzz for up to 8 minutes; it must find the planted bug
         env:
           TARGET: ${{ matrix.target }}
@@ -68,7 +69,7 @@ jobs:
           cp corpus/* work/
           start=$(date +%s)
           set +e
-          FUZZ_TARGET="$TARGET" ./fuzz_seats.py work -fork="$(nproc)" \
+          FUZZ_TARGET="$TARGET" ./fuzz_seats.py work -dict=seats.dict -fork="$(nproc)" \
             -ignore_crashes=0 -ignore_ooms=0 -max_total_time=480 \
             -rss_limit_mb=1024 -artifact_prefix=out/ > fuzz.log 2>&1
           code=$?
