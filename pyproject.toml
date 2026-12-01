@@ -1,5 +1,7 @@
 [tool.ruff]
 line-length = 100
+# Semgrep rule tests are examples of bad code on purpose, not code to run.
+extend-exclude = ["semgrep/rules"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP"]
@@ -8,4 +10,5 @@ ignore = ["E501"]
 
 [tool.mypy]
 ignore_missing_imports = true
+exclude = ["^semgrep/rules/"]
 explicit_package_bases = true

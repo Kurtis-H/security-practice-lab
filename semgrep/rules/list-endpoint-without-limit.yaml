@@ -1,0 +1,24 @@
+rules:
+  - id: list-endpoint-without-limit
+    message: >-
+      This GET endpoint returns every row its query finds, so the response (and the
+      work to build it) grows with the table. Page it: a limit with a maximum, and
+      a cursor or offset for the next page (OWASP API4).
+    severity: WARNING
+    languages: [python]
+    metadata:
+      cwe: "CWE-770: Allocation of Resources Without Limits"
+      owasp: "API4:2023 Unrestricted Resource Consumption"
+      found_in: "api-performance-lab scan L4 (GET /products), the no_page_limit problem"
+    patterns:
+      - pattern-inside: |
+          @$APP.get(...)
+          def $F(...):
+            ...
+      - pattern-either:
+          - pattern: $S.scalars($Q)
+          - pattern: $S.execute($Q).all()
+      # A select() chain with no .limit( anywhere in it.
+      - metavariable-regex:
+          metavariable: $Q
+          regex: ^select\((?s:(?!\.limit\().)*$

@@ -1,0 +1,40 @@
+rules:
+  - id: sql-built-from-strings
+    message: >-
+      SQL built by formatting strings: a value that reaches it can change the query
+      (SQL injection, Juice Shop "Login Admin", vuln-shop VULN-01). Pass values as
+      parameters instead: execute("... WHERE name LIKE ?", (f"%{q}%",)).
+    severity: ERROR
+    languages: [python]
+    metadata:
+      cwe: "CWE-89: SQL Injection"
+      owasp: "A03:2021 Injection"
+      found_in: "vuln-shop VULN-01; Juice Shop Login Admin, Database Schema"
+    patterns:
+      - pattern-either:
+          - pattern: $DB.execute($SQL, ...)
+          - patterns:
+              # Built first, run later: query = f"..."; db.execute(query)
+              - pattern-inside: |
+                  $V = $SQL
+                  ...
+              - pattern-either:
+                  - pattern: $DB.execute($V, ...)
+                  - pattern: text($V)
+          - pattern: $DB.executemany($SQL, ...)
+          - pattern: $DB.executescript($SQL, ...)
+          - pattern: sqlalchemy.text($SQL)
+          - pattern: text($SQL)
+      - metavariable-pattern:
+          metavariable: $SQL
+          pattern-either:
+            - pattern: f"..."
+            - pattern: '"..." % $X'
+            - pattern: '"..." + $X'
+            - pattern: $X + "..."
+            - pattern: '"...".format(...)'
+      # Not when every hole is a constant (CREATE INDEX {SEAT_LOOKUP_INDEX}): no
+      # value from outside can reach it.
+      - metavariable-regex:
+          metavariable: $SQL
+          regex: ^(?!(?:text\(\s*)?(?:f?"(?:[^"{]|\{[A-Z][A-Z0-9_]*\})*"\s*)+\)?$)

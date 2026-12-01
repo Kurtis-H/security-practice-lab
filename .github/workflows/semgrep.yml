@@ -1,0 +1,65 @@
+name: Semgrep rules
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 7 * * 1" # weekly: the scanned repos change without this one changing
+
+permissions:
+  contents: read
+
+jobs:
+  rules:
+    name: Rules pass their own tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: pip install --require-hashes -r semgrep/requirements.txt
+      - name: Each rule fires on its ruleid lines and only there
+        run: semgrep --test --metrics=off semgrep/rules
+
+  scan:
+    name: Scan the portfolio's Python apps
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: rules
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ github.repository_owner }}/vuln-shop
+          path: targets/vuln-shop
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ github.repository_owner }}/api-performance-lab
+          path: targets/api-performance-lab
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: pip install --require-hashes -r semgrep/requirements.txt
+      # vuln-shop is vulnerable on purpose: the rules must find its planted SQL
+      # injection (VULN-01), and nothing else.
+      - name: vuln-shop - finds the planted SQL injection
+        working-directory: targets/vuln-shop
+        run: |
+          semgrep scan --config ../../semgrep/rules --metrics=off --quiet --json --output ../vs.json app
+          python ../../semgrep/expect.py ../vs.json sql-built-from-strings:app/main.py
+      # The booking API must scan clean. Bounded queries are marked in its code
+      # with a reason; anything new fails here.
+      - name: api-performance-lab - clean
+        working-directory: targets/api-performance-lab
+        run: |
+          semgrep scan --config ../../semgrep/rules --metrics=off --quiet --json --output ../apl.json app
+          python ../../semgrep/expect.py ../apl.json
