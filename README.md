@@ -164,6 +164,8 @@ Off-the-shelf scanners know common mistakes. These rules encode the ones my own 
 - **Its own false positives, before anyone else saw them.** The first run flagged four SQLAlchemy `.where(Model.token_hash == ...)` filters as timing leaks and two `CREATE INDEX {CONSTANT}` statements as injection. Each became an `# ok:` test case and a narrower rule, so a fix for one false alarm can't quietly bring back another.
 - **The rule had a blind spot too.** The first version missed VULN-01, because vuln-shop builds the query in a variable and runs it on the next line. The rule now follows that, and the test file has that exact shape.
 
+Semgrep itself pins old versions of three dependencies (mcp, opentelemetry-api, wcmatch) that have known advisories. They can't be upgraded until Semgrep does, so the dependency audit ignores exactly those eight advisory IDs, with the reason in [the workflow](.github/workflows/lint.yml); any new one still fails it.
+
 ### Run it
 
 ```bash

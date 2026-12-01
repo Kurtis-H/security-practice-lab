@@ -29,4 +29,13 @@ jobs:
         run: |
           pip-audit --require-hashes --disable-pip -r requirements.txt
           pip-audit --require-hashes --disable-pip -r fuzzing/requirements.txt
-          pip-audit --require-hashes --disable-pip -r semgrep/requirements.txt
+          # Semgrep pins these exact versions itself (mcp==1.29.0,
+          # opentelemetry-api~=1.37, wcmatch~=8.3), so they can't be upgraded until
+          # it does. It runs only in CI, on this repo's rules and the portfolio's
+          # code; its MCP server and telemetry aren't used (--metrics=off). Each ID
+          # is listed, so any new advisory still fails this job.
+          pip-audit --require-hashes --disable-pip -r semgrep/requirements.txt \
+            --ignore-vuln CVE-2026-59951 --ignore-vuln CVE-2026-116685 \
+            --ignore-vuln CVE-2026-116684 --ignore-vuln CVE-2026-116686 \
+            --ignore-vuln CVE-2026-115563 --ignore-vuln CVE-2026-114603 \
+            --ignore-vuln CVE-2026-126360 --ignore-vuln CVE-2026-132276
