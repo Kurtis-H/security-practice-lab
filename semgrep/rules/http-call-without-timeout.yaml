@@ -1,0 +1,26 @@
+rules:
+  - id: http-call-without-timeout
+    message: >-
+      Without a timeout, a server that never answers holds this thread forever, and
+      enough of them stall the app. Pass timeout=. (httpx has a default; requests
+      and urllib don't.)
+    severity: WARNING
+    languages: [python]
+    metadata:
+      cwe: "CWE-400: Uncontrolled Resource Consumption"
+      found_in: "api-performance-lab scan round 2 (screenshots.py urlopen); the chatbot's model call"
+    pattern-either:
+      - patterns:
+          - pattern: requests.$M(...)
+          - metavariable-regex:
+              metavariable: $M
+              regex: ^(get|post|put|patch|delete|head|options|request)$
+          - pattern-not: requests.$M(..., timeout=$T, ...)
+      - patterns:
+          - pattern-either:
+              - pattern: urllib.request.urlopen(...)
+              - pattern: urlopen(...)
+          - pattern-not: urllib.request.urlopen(..., timeout=$T, ...)
+          - pattern-not: urlopen(..., timeout=$T, ...)
+          - pattern-not: urllib.request.urlopen($U, $D, $T, ...)
+          - pattern-not: urlopen($U, $D, $T, ...)

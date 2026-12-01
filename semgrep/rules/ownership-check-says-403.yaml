@@ -1,0 +1,26 @@
+rules:
+  - id: ownership-check-says-403
+    message: >-
+      Answering 403 when a record belongs to someone else tells a caller it exists,
+      so ids can be probed one by one. Answer 404, the same as a record that doesn't
+      exist (vuln-shop's IDOR fix does this).
+    severity: WARNING
+    languages: [python]
+    metadata:
+      cwe: "CWE-204: Observable Response Discrepancy"
+      owasp: "A01:2021 Broken Access Control"
+      found_in: "vuln-shop VULN-02 fix; booking API order lookups"
+    patterns:
+      - pattern-either:
+          - pattern-inside: |
+              if <... $ROW.user_id != $USER ...>:
+                ...
+          - pattern-inside: |
+              if <... $ROW["user_id"] != $USER ...>:
+                ...
+          - pattern-inside: |
+              if <... $ROW.owner_id != $USER ...>:
+                ...
+      - pattern-either:
+          - pattern: raise HTTPException(403, ...)
+          - pattern: raise HTTPException(status_code=403, ...)

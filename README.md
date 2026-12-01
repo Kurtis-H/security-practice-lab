@@ -3,6 +3,7 @@
 [![Juice Shop](https://github.com/Kurtis-H/security-practice-lab/actions/workflows/juice-shop.yml/badge.svg)](https://github.com/Kurtis-H/security-practice-lab/actions/workflows/juice-shop.yml)
 [![Fuzzing](https://github.com/Kurtis-H/security-practice-lab/actions/workflows/fuzzing.yml/badge.svg)](https://github.com/Kurtis-H/security-practice-lab/actions/workflows/fuzzing.yml)
 [![Test runner](https://github.com/Kurtis-H/security-practice-lab/actions/workflows/runner.yml/badge.svg)](https://github.com/Kurtis-H/security-practice-lab/actions/workflows/runner.yml)
+[![Semgrep rules](https://github.com/Kurtis-H/security-practice-lab/actions/workflows/semgrep.yml/badge.svg)](https://github.com/Kurtis-H/security-practice-lab/actions/workflows/semgrep.yml)
 [![CodeQL](https://github.com/Kurtis-H/security-practice-lab/actions/workflows/codeql.yml/badge.svg)](https://github.com/Kurtis-H/security-practice-lab/actions/workflows/codeql.yml)
 
 Security testing practice, automated so every result is repeatable and checked in CI:
@@ -10,6 +11,7 @@ Security testing practice, automated so every result is repeatable and checked i
 1. **[Juice Shop, automated](#1-owasp-juice-shop-automated):** attacks against OWASP's deliberately vulnerable shop, each proven by the shop's own scoreboard.
 2. **[Fuzzing with Atheris](#2-fuzzing-with-atheris):** a fuzzer finds two bugs that a passing unit-test suite missed, and CI proves it finds them every run.
 3. **[A test runner from scratch](#3-a-test-runner-from-scratch):** a pytest-style runner in one standard-library file, tested against pytest itself and checked with planted bugs.
+4. **[Custom Semgrep rules](#4-custom-semgrep-rules):** six rules for the kinds of bugs my pentests and scans found, each with its own tests, run in CI against the portfolio's Python apps.
 
 ## 1. OWASP Juice Shop, automated
 
@@ -134,5 +136,39 @@ python minitest.py selftest --junit results.xml   # minitest running its self-te
 pip install --require-hashes -r ../requirements.txt
 python -m pytest test_runner.py                    # pytest testing minitest
 python mutation_check.py
+```
+
+## 4. Custom Semgrep rules
+
+Off-the-shelf scanners know common mistakes. These rules encode the ones my own reviews kept finding, so the next one is caught in a pull request instead of a pentest. They're in [`semgrep/rules/`](semgrep/rules/):
+
+| Rule | Catches | Where the class came from |
+|---|---|---|
+| `sql-built-from-strings` | SQL built with f-strings, `%`, `+` or `.format`, including a query built in a variable and run later. Constants-only holes (an index name) are allowed. | vuln-shop VULN-01; the Juice Shop logins above |
+| `ownership-check-says-403` | Answering 403 for someone else's record, which tells a caller the id exists | vuln-shop's IDOR fix answers 404 |
+| `secret-from-random` | Keys, tokens, codes or passwords from the `random` module | booking-pentest BP-01 (predictable API keys), BP-10 (guessable promo codes) |
+| `secret-compared-with-equals` | Comparing a key, token or hash with `==`, which leaks timing. SQLAlchemy column comparisons are left alone: the database compares, not Python | booking-pentest BP-06 (keys handled as plain values) |
+| `http-call-without-timeout` | `requests` and `urllib` calls that can wait forever | api-performance-lab scan round 2 |
+| `list-endpoint-without-limit` | A FastAPI GET that returns a whole `select()` with no `.limit(` | api-performance-lab scan L4 (`GET /products`), the `no_page_limit` problem |
+
+### How they're tested
+
+- **Each rule has its own tests.** Next to every rule is a file of examples marked `# ruleid:` (must fire) and `# ok:` (must not), including the near-misses: a parameterized query, `random` used for jitter, a column comparison in a `.where()`. `semgrep --test` fails if a rule misses one or fires on one.
+- **CI scans real code** ([workflow](.github/workflows/semgrep.yml), weekly too) and checks it found **exactly** what it should, with [`expect.py`](semgrep/expect.py):
+  - **vuln-shop** must produce one finding: its planted SQL injection. If a rule stops catching it, or finds something new, the job fails.
+  - **api-performance-lab** must scan clean. Four queries there are bounded by other rules (a buyer holds at most 10 seats) or built from constants. Each is marked in the code with the reason and a `nosemgrep` for that rule only ([api-performance-lab#47](https://github.com/Kurtis-H/api-performance-lab/pull/47)).
+
+### What it found
+
+- **A real bug that wasn't planted.** vuln-shop's login compared password hashes with `==`, in secure mode too. It's fixed with `hmac.compare_digest` ([vuln-shop#13](https://github.com/Kurtis-H/vuln-shop/pull/13)). Low risk for salted hashes in a local app, but it's exactly what the rule is for.
+- **Its own false positives, before anyone else saw them.** The first run flagged four SQLAlchemy `.where(Model.token_hash == ...)` filters as timing leaks and two `CREATE INDEX {CONSTANT}` statements as injection. Each became an `# ok:` test case and a narrower rule, so a fix for one false alarm can't quietly bring back another.
+- **The rule had a blind spot too.** The first version missed VULN-01, because vuln-shop builds the query in a variable and runs it on the next line. The rule now follows that, and the test file has that exact shape.
+
+### Run it
+
+```bash
+pip install --require-hashes -r semgrep/requirements.txt
+semgrep --test --metrics=off semgrep/rules
+semgrep scan --config semgrep/rules --metrics=off path/to/your/app
 ```
 

@@ -29,3 +29,4 @@ jobs:
         run: |
           pip-audit --require-hashes --disable-pip -r requirements.txt
           pip-audit --require-hashes --disable-pip -r fuzzing/requirements.txt
+          pip-audit --require-hashes --disable-pip -r semgrep/requirements.txt
