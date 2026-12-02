@@ -1,0 +1,48 @@
+id: vuln-shop-03-stored-xss
+
+info:
+  name: vuln-shop VULN-03 - a review's script runs on the product page
+  author: kurtis-h
+  severity: medium
+  description: |
+    A signed-in buyer posts a review containing a script tag; the product page
+    renders it unescaped. The marker is random per run, so an earlier run's review
+    can't make this match.
+  tags: xss,stored,vuln-shop
+
+variables:
+  marker: "{{rand_text_alpha(12)}}"
+
+http:
+  - raw:
+      - |
+        POST /api/login HTTP/1.1
+        Host: {{Hostname}}
+        Content-Type: application/json
+
+        {"username":"alice","password":"alice123"}
+      - |
+        POST /api/products/1/reviews HTTP/1.1
+        Host: {{Hostname}}
+        Content-Type: application/json
+        Authorization: Bearer {{token}}
+
+        {"body":"<script>{{marker}}</script>"}
+      - |
+        GET /products/1 HTTP/1.1
+        Host: {{Hostname}}
+
+    extractors:
+      - type: json
+        name: token
+        internal: true
+        part: body
+        json:
+          - ".token"
+
+    matchers:
+      - type: dsl
+        dsl:
+          - "status_code_2 == 201"
+          - 'contains(body_3, "<script>" + marker + "</script>")'
+        condition: and

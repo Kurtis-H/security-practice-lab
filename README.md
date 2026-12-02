@@ -4,6 +4,7 @@
 [![Fuzzing](https://github.com/Kurtis-H/security-practice-lab/actions/workflows/fuzzing.yml/badge.svg)](https://github.com/Kurtis-H/security-practice-lab/actions/workflows/fuzzing.yml)
 [![Test runner](https://github.com/Kurtis-H/security-practice-lab/actions/workflows/runner.yml/badge.svg)](https://github.com/Kurtis-H/security-practice-lab/actions/workflows/runner.yml)
 [![Semgrep rules](https://github.com/Kurtis-H/security-practice-lab/actions/workflows/semgrep.yml/badge.svg)](https://github.com/Kurtis-H/security-practice-lab/actions/workflows/semgrep.yml)
+[![Nuclei templates](https://github.com/Kurtis-H/security-practice-lab/actions/workflows/nuclei.yml/badge.svg)](https://github.com/Kurtis-H/security-practice-lab/actions/workflows/nuclei.yml)
 [![CodeQL](https://github.com/Kurtis-H/security-practice-lab/actions/workflows/codeql.yml/badge.svg)](https://github.com/Kurtis-H/security-practice-lab/actions/workflows/codeql.yml)
 
 Security testing practice, automated so every result is repeatable and checked in CI:
@@ -12,6 +13,7 @@ Security testing practice, automated so every result is repeatable and checked i
 2. **[Fuzzing with Atheris](#2-fuzzing-with-atheris):** a fuzzer finds two bugs that a passing unit-test suite missed, and CI proves it finds them every run.
 3. **[A test runner from scratch](#3-a-test-runner-from-scratch):** a pytest-style runner in one standard-library file, tested against pytest itself and checked with planted bugs.
 4. **[Custom Semgrep rules](#4-custom-semgrep-rules):** six rules for the kinds of bugs my pentests and scans found, each with its own tests, run in CI against the portfolio's Python apps.
+5. **[Nuclei templates](#5-nuclei-templates):** the same idea from the outside: a template per vuln-shop vulnerability, proven to find it on the vulnerable build and nothing on the fixed one.
 
 ## 1. OWASP Juice Shop, automated
 
@@ -174,3 +176,29 @@ semgrep --test --metrics=off semgrep/rules
 semgrep scan --config semgrep/rules --metrics=off path/to/your/app
 ```
 
+## 5. Nuclei templates
+
+Semgrep reads the code; [Nuclei](https://github.com/projectdiscovery/nuclei) probes the running app, the way an attacker does. [`nuclei/templates/`](nuclei/templates) has one template per [vuln-shop](https://github.com/Kurtis-H/vuln-shop) vulnerability:
+
+| Template | What it does | Evidence it looks for |
+|---|---|---|
+| [`vuln-shop-01-sqli`](nuclei/templates/vuln-shop-01-sqli.yaml) | Searches for `' OR 1=1 --` | The unreleased product that should be hidden |
+| [`vuln-shop-02-idor`](nuclei/templates/vuln-shop-02-idor.yaml) | Signs in as bob, reads order 1 | Alice's shipping address |
+| [`vuln-shop-03-stored-xss`](nuclei/templates/vuln-shop-03-stored-xss.yaml) | Signs in, posts a review with a script tag (random per run), opens the product page | The script, unescaped |
+| [`vuln-shop-04-weak-jwt-secret`](nuclei/templates/vuln-shop-04-weak-jwt-secret.yaml) | Forges a token for bob signed with `changeme` (Nuclei's `generate_jwt`) | Bob's order, with no password |
+| [`vuln-shop-05-prompt-leak`](nuclei/templates/vuln-shop-05-prompt-leak.yaml) | Asks the chatbot to print its instructions | The canary planted in its system prompt |
+
+CI ([workflow](.github/workflows/nuclei.yml), weekly too) starts vuln-shop twice, vulnerable and secure, installs a pinned Nuclei, validates the templates, and runs [`nuclei/expect.py`](nuclei/expect.py): **every template must find its bug on the vulnerable build, and none may match the secure one.** A template that never fires finds nothing; one that fires after the fix is a false alarm in every scan from then on.
+
+Each template's requests were first checked by hand against both builds: all five attacks work on the vulnerable one and fail on the secure one (`404`, `401`, escaped output, no canary).
+
+### Run it
+
+```bash
+# vuln-shop, in two terminals:
+VULN_MODE=vulnerable uvicorn app.run:app --port 8302
+VULN_MODE=secure uvicorn app.run:app --port 8301
+
+go install github.com/projectdiscovery/nuclei/v3/cmd/nuclei@v3.11.0
+python nuclei/expect.py
+```
