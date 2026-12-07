@@ -46,6 +46,7 @@ jobs:
       - name: The templates are valid
         run: nuclei -validate -t nuclei/templates -duc
       - name: Each template matches the vulnerable build and not the secure one
+        shell: bash # with pipefail, so tee doesn't hide the exit code
         run: python nuclei/expect.py | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
