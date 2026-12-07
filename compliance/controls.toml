@@ -1,0 +1,160 @@
+# Controls for the booking platform (api-performance-lab, booking-web,
+# booking-mobile), each mapped to SOC 2 Trust Services Criteria and NIST SP
+# 800-53 Rev. 5, with the evidence collect.py gathers for it automatically.
+# Threats (STRIDE) at the bottom point at the controls and tests that answer them.
+
+repos = ["Kurtis-H/api-performance-lab", "Kurtis-H/booking-web", "Kurtis-H/booking-mobile"]
+
+[[control]]
+id = "CHG-1"
+title = "Changes reach main only through a pull request with its checks"
+soc2 = ["CC8.1"]
+nist = ["CM-3", "SA-10"]
+check = { kind = "merged_via_pr", commits = 10 }
+
+[[control]]
+id = "CHG-2"
+title = "Every change is built and tested in CI, and main is green"
+soc2 = ["CC8.1", "CC7.1"]
+nist = ["SA-11", "CM-3"]
+check = { kind = "ci_green", workflow = "ci.yml" }
+
+[[control]]
+id = "CFG-1"
+title = "Third-party CI actions are pinned to a full commit SHA"
+soc2 = ["CC8.1", "CC9.2"]
+nist = ["CM-2", "SR-3"]
+check = { kind = "actions_pinned" }
+
+[[control]]
+id = "CFG-2"
+title = "Every workflow declares its token permissions (least privilege)"
+soc2 = ["CC6.1", "CC6.3"]
+nist = ["AC-6"]
+check = { kind = "workflow_permissions" }
+
+[[control]]
+id = "VUL-1"
+title = "Dependencies are scanned for known vulnerabilities in CI"
+soc2 = ["CC7.1"]
+nist = ["RA-5", "SI-2"]
+check = { kind = "workflow_grep", any = ["pip-audit", "osv-scanner", "npm audit", "--vulnerable"] }
+
+[[control]]
+id = "VUL-2"
+title = "Code is scanned with static analysis (CodeQL) on every change"
+soc2 = ["CC7.1"]
+nist = ["SA-11", "RA-5"]
+check = { kind = "workflow_grep", any = ["github/codeql-action/analyze"] }
+
+[[control]]
+id = "VUL-3"
+title = "Dependabot security alerts are on"
+soc2 = ["CC7.1"]
+nist = ["RA-5", "SI-5"]
+check = { kind = "manual", note = "Not readable without an admin token. Turned off on every repo today: the owner's decision, tracked as a gap." }
+
+[[control]]
+id = "AC-1"
+title = "Every API route has an access rule, and each role is refused what it may not reach"
+soc2 = ["CC6.1", "CC6.3"]
+nist = ["AC-3", "AC-6"]
+check = { kind = "test_exists", repo = "Kurtis-H/api-performance-lab", path = "tests/api/test_authz_matrix.py", tests = ["test_every_route_has_a_rule", "test_a_buyer_is_refused_staff_routes", "test_only_the_owner_reaches_their_order"] }
+
+[[control]]
+id = "IA-1"
+title = "Sign-in resists account enumeration and weak passwords"
+soc2 = ["CC6.1"]
+nist = ["IA-2", "IA-5", "AC-7"]
+check = { kind = "test_exists", repo = "Kurtis-H/api-performance-lab", path = "tests/api/test_auth.py", tests = ["test_a_wrong_email_and_a_wrong_password_look_the_same", "test_a_wrong_email_takes_as_long_as_a_wrong_password", "test_weak_passwords_are_refused_with_the_reason"] }
+
+[[control]]
+id = "IA-2"
+title = "API keys are stored as hashes and wrong keys are throttled"
+soc2 = ["CC6.1"]
+nist = ["IA-5", "AC-7"]
+check = { kind = "test_exists", repo = "Kurtis-H/api-performance-lab", path = "tests/api/test_pentest_fixes.py", tests = ["test_keys_are_stored_only_as_hashes", "test_repeated_wrong_keys_are_throttled_per_client"] }
+
+[[control]]
+id = "SC-1"
+title = "Every response carries the security headers"
+soc2 = ["CC6.7"]
+nist = ["SC-8", "SC-28"]
+check = { kind = "test_exists", repo = "Kurtis-H/api-performance-lab", path = "tests/api/test_security_headers.py", tests = ["test_every_response_has_the_headers"] }
+
+[[control]]
+id = "LOG-1"
+title = "No secret reaches logs, traces or error responses"
+soc2 = ["CC6.1", "CC7.2"]
+nist = ["AU-9", "SI-11"]
+check = { kind = "test_exists", repo = "Kurtis-H/api-performance-lab", path = "tests/api/test_no_pii.py", tests = ["test_a_whole_session_leaves_no_secret_in_logs_traces_or_errors", "test_the_probe_would_notice_a_leak"] }
+
+[[control]]
+id = "INT-1"
+title = "Outgoing webhooks are signed and can't be pointed at internal addresses"
+soc2 = ["CC6.6", "CC6.7"]
+nist = ["SC-8", "SC-7"]
+check = { kind = "test_exists", repo = "Kurtis-H/api-performance-lab", path = "tests/api/test_webhooks.py", tests = ["test_an_order_reaches_the_partner_signed", "test_a_private_address_is_refused_when_sending", "test_a_redirect_is_not_followed"] }
+
+[[control]]
+id = "AV-1"
+title = "Abuse is rate-limited per key and per buyer"
+soc2 = ["A1.1", "CC6.1"]
+nist = ["SC-5"]
+check = { kind = "test_exists", repo = "Kurtis-H/api-performance-lab", path = "tests/api/test_security.py", tests = ["test_api4_rate_limit_returns_429_with_retry_after", "test_api4_rate_limit_is_per_key"] }
+
+[[control]]
+id = "INP-1"
+title = "Clients can't set server-owned fields such as prices"
+soc2 = ["CC8.1", "PI1.2"]
+nist = ["SI-10"]
+check = { kind = "test_exists", repo = "Kurtis-H/api-performance-lab", path = "tests/api/test_security.py", tests = ["test_api3_mass_assignment_is_rejected"] }
+
+[[threat]]
+id = "S1"
+stride = "Spoofing"
+threat = "Someone signs in as a buyer by guessing a password or an API key, or learns which emails have accounts."
+controls = ["IA-1", "IA-2"]
+
+[[threat]]
+id = "T1"
+stride = "Tampering"
+threat = "A buyer sends their own price, or a second request changes an order mid-payment."
+controls = ["INP-1", "CHG-2"]
+note = "Seat, stock and promo-code races are covered by the API's concurrency tests, which run in CI."
+
+[[threat]]
+id = "T2"
+stride = "Tampering"
+threat = "A compromised or retagged third-party CI action changes what ships."
+controls = ["CFG-1", "CFG-2"]
+
+[[threat]]
+id = "R1"
+stride = "Repudiation"
+threat = "A change reaches production with no record of who reviewed it or why."
+controls = ["CHG-1"]
+
+[[threat]]
+id = "I1"
+stride = "Information disclosure"
+threat = "A buyer reads another buyer's order, or a secret ends up in a log, trace or error."
+controls = ["AC-1", "LOG-1", "SC-1"]
+
+[[threat]]
+id = "I2"
+stride = "Information disclosure"
+threat = "A known vulnerability in a dependency is exploited before anyone notices."
+controls = ["VUL-1", "VUL-2", "VUL-3"]
+
+[[threat]]
+id = "D1"
+stride = "Denial of service"
+threat = "One client floods the API, holds every seat, or burns promo-code guesses."
+controls = ["AV-1"]
+
+[[threat]]
+id = "E1"
+stride = "Elevation of privilege"
+threat = "A buyer or support agent reaches admin routes, or a webhook URL reaches internal services (SSRF)."
+controls = ["AC-1", "INT-1"]

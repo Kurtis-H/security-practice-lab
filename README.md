@@ -14,6 +14,7 @@ Security testing practice, automated so every result is repeatable and checked i
 3. **[A test runner from scratch](#3-a-test-runner-from-scratch):** a pytest-style runner in one standard-library file, tested against pytest itself and checked with planted bugs.
 4. **[Custom Semgrep rules](#4-custom-semgrep-rules):** six rules for the kinds of bugs my pentests and scans found, each with its own tests, run in CI against the portfolio's Python apps.
 5. **[Nuclei templates](#5-nuclei-templates):** the same idea from the outside: a template per vuln-shop vulnerability, proven to find it on the vulnerable build and nothing on the fixed one.
+6. **[Compliance as code](#6-compliance-as-code):** controls for the booking platform mapped to SOC 2 and NIST 800-53, with evidence collected from GitHub every week, and a STRIDE threat model that points each threat at the tests that answer it.
 
 ## 1. OWASP Juice Shop, automated
 
@@ -202,3 +203,31 @@ VULN_MODE=secure uvicorn app.run:app --port 8301
 go install github.com/projectdiscovery/nuclei/v3/cmd/nuclei@v3.11.0
 python nuclei/expect.py
 ```
+
+## 6. Compliance as code
+
+An audit asks two questions: which controls do you have, and what is the evidence they work? [`compliance/controls.toml`](compliance/controls.toml) answers both for the booking platform ([api-performance-lab](https://github.com/Kurtis-H/api-performance-lab), [booking-web](https://github.com/Kurtis-H/booking-web), [booking-mobile](https://github.com/Kurtis-H/booking-mobile)). It lists 15 controls, each mapped to SOC 2 Trust Services Criteria and NIST SP 800-53 Rev. 5, and each with an automated evidence check.
+
+| Check | What it looks at | Controls |
+|---|---|---|
+| Merged via PR | Each of the last 10 commits on main came from a merged pull request | Change management (CC8.1; CM-3) |
+| CI green | The latest CI run on main succeeded | CC8.1, CC7.1; SA-11 |
+| Actions pinned | Every third-party action is pinned to a full commit SHA, not a tag | CC9.2; CM-2, SR-3 |
+| Workflow permissions | Every workflow sets its token permissions at the top | CC6.1; AC-6 |
+| Scanner in CI | A dependency scanner and CodeQL run in CI | CC7.1; RA-5, SI-2 |
+| Test exists | The named tests that prove a security control still exist in the API | Access control, authentication, logging, webhooks, rate limits, input |
+
+[`compliance/collect.py`](compliance/collect.py) runs the checks against GitHub's API. It only reads, and it uses only the standard library. Every result carries the links it was judged on, so a reviewer can check the evidence without trusting the script. The [workflow](.github/workflows/compliance.yml) runs it weekly as well as on changes, because evidence goes stale. It fails if any automated control fails, and it publishes the report as the run's summary and as an artifact.
+
+One control can't be checked automatically: Dependabot security alerts. They need an admin token to read, and they are off on every repo today. The report lists that control as needing a person, so the gap stays visible instead of being left out.
+
+The collector's own tests run against a fake GitHub, and each check is made to fail on the gap it exists to catch. The gaps are: a commit pushed straight to main, a closed PR that was never merged, red CI, an action on a tag or a short SHA, a workflow with no top-level permissions, no scanner, and a security test that was deleted or renamed.
+
+**Threat model.** The same file lists STRIDE threats to the platform and the controls that answer each one. [`compliance/threat-model.md`](compliance/threat-model.md) is generated from it, so the table can't drift from the controls: a test fails if the committed copy is out of date, and loading fails if a threat names a control that doesn't exist. Every control answers at least one threat, and every STRIDE category has at least one threat.
+
+```sh
+python -m pytest compliance/tests
+GITHUB_TOKEN=... python compliance/collect.py --md evidence.md      # the token only raises the rate limit
+python compliance/collect.py --threat-model compliance/threat-model.md
+```
+
