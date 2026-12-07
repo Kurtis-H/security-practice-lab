@@ -17,14 +17,13 @@ import json
 import os
 import re
 import sys
+import tomllib
 import urllib.error
 import urllib.request
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol
-
-import tomllib
 
 HERE = Path(__file__).parent
 SHA = re.compile(r"^[0-9a-f]{40}$")
