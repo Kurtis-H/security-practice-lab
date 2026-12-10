@@ -36,3 +36,9 @@ jobs:
         if: always()
         run: |
           curl -s localhost:3000/api/Challenges/ | jq -r '.data[] | select(.solved) | "solved: \(.name) (\(.category))"' | sort
+      - name: Report results to the quality dashboard
+        if: always()
+        uses: Kurtis-H/quality-dashboard/report@6a1ab0046ad94806e493b26bade083f79aee2797 # main
+        with:
+          results: |
+            junit Juice Shop attacks (each solves its challenge): results/juice-shop.xml

@@ -25,7 +25,7 @@ jobs:
           python-version: "3.13"
       - run: pip install --require-hashes -r requirements.txt
       - name: Unit tests and kept regressions
-        run: python -m pytest -v
+        run: python -m pytest -v --junitxml=reports/junit.xml
       - name: Fuzz seats.py for 60 seconds, one worker per core (any finding fails)
         run: |
           mkdir -p work out
@@ -38,6 +38,12 @@ jobs:
         with:
           name: fixed-parser-findings
           path: fuzzing/out/
+      - name: Report results to the quality dashboard
+        if: always()
+        uses: Kurtis-H/quality-dashboard/report@6a1ab0046ad94806e493b26bade083f79aee2797 # main
+        with:
+          results: |
+            junit Parser tests and kept regressions: fuzzing/reports/junit.xml
 
   planted:
     name: Fuzzer finds the planted bug (${{ matrix.target }})
