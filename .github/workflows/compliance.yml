@@ -29,7 +29,7 @@ jobs:
           python-version: "3.13"
       - run: pip install --require-hashes -r requirements.txt
       - name: The collector's own tests (fake GitHub, every check made to fail)
-        run: python -m pytest -q -p no:cacheprovider compliance/tests
+        run: python -m pytest -q -p no:cacheprovider compliance/tests --junitxml=reports/junit.xml
       - name: Collect evidence; fail if an automated control fails
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -43,3 +43,9 @@ jobs:
           path: |
             evidence.json
             evidence.md
+      - name: Report results to the quality dashboard
+        if: always()
+        uses: Kurtis-H/quality-dashboard/report@6a1ab0046ad94806e493b26bade083f79aee2797 # main
+        with:
+          results: |
+            junit Evidence collector tests: reports/junit.xml
