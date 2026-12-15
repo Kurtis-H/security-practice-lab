@@ -122,6 +122,18 @@ def test_an_action_on_a_tag_branch_or_short_sha_fails_pinning(uses):
     assert f.status == "fail" and uses in f.detail
 
 
+def test_a_permission_named_statuses_is_not_an_action():
+    perms = GOOD_CI.replace("  contents: read\n", "  contents: read\n  statuses: write\n")
+    f = run("actions_pinned", FakeGitHub(files={".github/workflows/ci.yml": perms}))
+    assert f.status == "pass", f.detail
+
+
+def test_a_quoted_or_unindented_step_key_is_still_checked():
+    for line in ["      - uses: 'actions/checkout@v7'\n", "        uses: actions/cache@v4\n"]:
+        f = run("actions_pinned", FakeGitHub(files={".github/workflows/ci.yml": GOOD_CI + line}))
+        assert f.status == "fail", line
+
+
 def test_a_workflow_without_top_level_permissions_fails():
     files = {
         ".github/workflows/ci.yml": GOOD_CI,

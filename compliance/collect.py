@@ -134,8 +134,11 @@ def check_ci_green(src: Source, repo: str, spec: dict[str, Any]) -> Finding:
 def check_actions_pinned(src: Source, repo: str, spec: dict[str, Any]) -> Finding:
     loose = []
     for name, text in _workflows(src, repo).items():
-        for m in re.finditer(r"uses:\s*([^\s#]+)", text):
-            ref = m.group(1)
+        # `uses:` only as a step key: a line's own key, alone or after the
+        # step's "- ". A key ending in "uses", such as `statuses: write`,
+        # is not an action.
+        for m in re.finditer(r"(?m)^\s*(?:-\s+)?uses:\s*([^\s#]+)", text):
+            ref = m.group(1).strip("'\"")
             if ref.startswith(("./", "docker://")):
                 continue
             if "@" not in ref or not SHA.match(ref.rsplit("@", 1)[1]):
